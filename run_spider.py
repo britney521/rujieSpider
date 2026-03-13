@@ -8,6 +8,7 @@ from core.log_i18n import set_log_language, tr
 from core.logging_config import get_logger, setup_logging
 from core.scheduler import Scheduler
 from middlewares.logging_middleware import LoggingMiddleware
+from middlewares.random_identity_middleware import RandomIdentityMiddleware
 from middlewares.rate_limit_middleware import RateLimitMiddleware
 from middlewares.retry_middleware import RetryMiddleware
 from pipelines.console_pipeline import ConsolePipeline
@@ -25,7 +26,7 @@ PipelineBuilder = Callable[[Dict[str, Any], Dict[str, Any]], Any]
 
 
 def _mask_sensitive(config: Dict[str, Any]) -> Dict[str, Any]:
-    hidden_keywords = ("password", "token", "secret", "cookie")
+    hidden_keywords = ("password", "token", "secret", "cookie", "proxy")
     masked = {}
     for key, value in config.items():
         if any(word in key.lower() for word in hidden_keywords):
@@ -38,6 +39,7 @@ def _mask_sensitive(config: Dict[str, Any]) -> Dict[str, Any]:
 def _build_middlewares(enabled: Iterable[str], configs: Dict[str, Dict[str, Any]]) -> List[Any]:
     builders: Dict[str, MiddlewareBuilder] = {
         "logging": lambda cfg: LoggingMiddleware(**cfg),
+        "random_identity": lambda cfg: RandomIdentityMiddleware(**cfg),
         "rate_limit": lambda cfg: RateLimitMiddleware(**cfg),
         "retry": lambda cfg: RetryMiddleware(**cfg),
     }
@@ -164,7 +166,7 @@ def main() -> None:
     )
 
     scheduler = Scheduler()
-    downloader = Downloader()
+    downloader = Downloader(disable_proxy=settings.DOWNLOADER_DISABLE_ENV_PROXY)
     logger.info(
         tr(
             "flow=bootstrap step=core_components_ready",

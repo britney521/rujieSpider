@@ -1,5 +1,7 @@
 # Downloader
 REQUEST_TIMEOUT = 10
+# True: ignore system proxy env unless per-request proxy is provided.
+DOWNLOADER_DISABLE_ENV_PROXY = True
 
 # Spider selection
 SPIDER_NAME = "douban_hot_movie"
@@ -35,12 +37,40 @@ LOG_FILE_LEVEL = "INFO"
 # Enabled components (Scrapy-style by ordered list)
 ENABLED_MIDDLEWARES = [
     "logging",
+    "random_identity",
     "rate_limit",
     "retry",
 ]
 
 MIDDLEWARE_CONFIG = {
     "logging": {},
+    "random_identity": {
+        "enabled": True,
+        "rotate_user_agent": True,
+        # If spider already sets user-agent headers, keep False to preserve them.
+        # Set True when you want global random UA override.
+        "force_replace_user_agent": False,
+        "user_agents": [
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_6) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_3) AppleWebKit/605.1.15 "
+            "(KHTML, like Gecko) Version/17.3 Safari/605.1.15",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:124.0) Gecko/20100101 Firefox/124.0",
+        ],
+        "rotate_proxy": False,
+        # Configure proxy pool then set rotate_proxy=True.
+        # Examples:
+        # "http://127.0.0.1:7890"
+        # "http://username:password@127.0.0.1:7890"
+        "proxies": [],
+        # True: keep request.meta["proxy"] if already set by spider/retry flow.
+        # False: assign a new random proxy every request.
+        "preserve_existing_proxy": True,
+    },
     "rate_limit": {
         "interval_seconds": 0.15,
     },

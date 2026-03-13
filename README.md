@@ -4,7 +4,7 @@
 
 - 保留 Scrapy 风格的核心抽象（`Spider` / `Request` / `Response` / `Item`）。
 - 降低理解和改造成本（代码结构直观，入口单一，配置集中）。
-- 支持真实可用的工程能力（中间件、管道、重试、限速、字段映射、落盘/入库、可观测日志）。
+- 支持真实可用的工程能力（中间件、管道、重试、限速、UA/代理轮换、字段映射、落盘/入库、可观测日志）。
 
 ## 框架不同之处
 
@@ -49,7 +49,7 @@
 
 5. 工程化友好
 - 支持文件日志轮转、保留策略、输出到 JSONL/CSV/MySQL。
-- 重试、限速等基础稳定性能力开箱可用。
+- 重试、限速、UA/代理轮换等基础稳定性能力开箱可用。
 
 ## 框架架构
 
@@ -70,7 +70,7 @@ Spider.start_requests
 
 ```text
 core/           核心引擎、调度、下载、模型、日志与i18n
-middlewares/    中间件（logging / retry / rate_limit）
+middlewares/    中间件（logging / random_identity / retry / rate_limit）
 pipelines/      输出管道（console / jsonl / csv / mysql）
 spiders/        站点爬虫与字段定义
 tools/          开发工具（生成 spider 脚手架）
@@ -127,6 +127,7 @@ python3 run_spider.py
 4. 中间件
 - `ENABLED_MIDDLEWARES`
 - `MIDDLEWARE_CONFIG`
+- `DOWNLOADER_DISABLE_ENV_PROXY`（是否默认禁用系统代理）
 
 5. 管道
 - `ENABLED_PIPELINES`
@@ -139,11 +140,47 @@ python3 run_spider.py
 1. `logging`
 - 打印请求与响应日志。
 
-2. `rate_limit`
+2. `random_identity`
+- 支持随机切换 `User-Agent`。
+- 支持从代理池随机选择代理并写入 `request.meta["proxy"]`。
+- 可配置是否覆盖 Spider 已设置的 UA，及是否保留已有代理。
+
+3. `rate_limit`
 - 按域名固定间隔限速（异步 sleep，不阻塞事件循环）。
 
-3. `retry`
+4. `retry`
 - 失败重试与指数退避（异步 sleep，不阻塞事件循环）。
+
+### UA / 代理轮换配置示例
+
+```python
+DOWNLOADER_DISABLE_ENV_PROXY = True
+
+ENABLED_MIDDLEWARES = [
+    "logging",
+    "random_identity",
+    "rate_limit",
+    "retry",
+]
+
+MIDDLEWARE_CONFIG = {
+    "random_identity": {
+        "enabled": True,
+        "rotate_user_agent": True,
+        "force_replace_user_agent": False,
+        "user_agents": [
+            "Mozilla/5.0 ... Chrome/124.0.0.0 ...",
+            "Mozilla/5.0 ... Firefox/124.0 ...",
+        ],
+        "rotate_proxy": True,
+        "proxies": [
+            "http://127.0.0.1:7890",
+            "http://username:password@127.0.0.1:7891",
+        ],
+        "preserve_existing_proxy": False,
+    }
+}
+```
 
 ### Pipelines
 
